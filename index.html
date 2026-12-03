@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<title>Chipi – Máy chấm Prompt</title>
+<title>Chipi – Máy chấm Problem Statement</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root{--bg1:#0b1026;--bg2:#1b1450;--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.14);
@@ -51,6 +51,7 @@ background:conic-gradient(var(--c,var(--cy)) calc(var(--p)*1%),#ffffff1a 0)}
 .ci h4{margin:0 0 4px;font-size:14.5px;display:flex;gap:8px;align-items:center}
 .ci .tag{font-size:11px;padding:2px 8px;border-radius:99px;background:#fb718533;color:#fecdd3}
 .ci.ok .tag{background:#34d39933;color:#bbf7d0}
+.ci.mid{border-left-color:var(--yl)} .ci.mid .tag{background:#fbbf2433;color:#fde68a}
 .ci .part{margin-left:auto;font-size:11px;color:var(--mut);font-weight:400}
 .ci p{margin:0;color:#dbe1ff;line-height:1.5;font-size:14px}
 h3{margin:18px 0 8px;font-size:15px;color:var(--yl)}
@@ -68,12 +69,12 @@ footer{margin-top:20px;text-align:center;color:var(--mut);font-size:12px}
   <div class="hero">
     <svg class="bot" id="botTop" viewBox="0 0 120 120"><use href="#chipi"/></svg>
     <div>
-      <h1>Chipi · Máy chấm Prompt</h1>
+      <h1>Chipi · Máy chấm Problem Statement</h1>
       <p>Tư duy phản biện khi sử dụng AI</p>
     </div>
   </div>
   <div class="card" style="display:flex;gap:12px;align-items:flex-start">
-    <div class="bubble" id="greet" style="margin-left:8px">Xin chào! Mình là <b>Chipi</b> 🤖. Bạn viết 3 dòng mô tả vấn đề và 1 prompt, mình chấm theo 7 tiêu chí của lớp nhé. Nhớ đừng nhập thông tin cá nhân nhạy cảm!</div>
+    <div class="bubble" id="greet" style="margin-left:8px">Xin chào! Mình là <b>Chipi</b> 🤖. Bạn viết 3 dòng mô tả vấn đề: Hiện trạng, Mong muốn, Ràng buộc. Mình chấm theo 5 tiêu chí, mỗi tiêu chí 0–2 điểm, xem AI đọc xong có phải đoán gì về bạn không nhé. Nhớ đừng nhập thông tin cá nhân nhạy cảm!</div>
   </div>
 
   <div class="card">
@@ -89,8 +90,6 @@ footer{margin-top:20px;text-align:center;color:var(--mut);font-size:12px}
     <label>3. RÀNG BUỘC <small>– còn bao lâu, nguồn lực gì?</small></label>
     <textarea id="constraint" placeholder="VD: Còn 3 tháng, mỗi tuần rảnh 10 giờ."></textarea>
 
-    <label>4. PROMPT <small>– câu bạn sẽ gửi cho AI (Mục đích + Bối cảnh + Yêu cầu đầu ra)</small></label>
-    <textarea id="prompt" placeholder="VD: Lên kế hoạch 3 tháng để mình xin thực tập Java backend. Bối cảnh: ... Trả về bảng theo tuần, có mục tiêu và sản phẩm."></textarea>
 
     <button id="btn" onclick="submitForm()">✨ Nhờ Chipi chấm bài</button>
   </div>
@@ -123,44 +122,48 @@ footer{margin-top:20px;text-align:center;color:var(--mut);font-size:12px}
 
 <script>
 
-const NAMES = ['Hiện trạng là sự thật','Mong muốn cụ thể','Có ràng buộc','Có mục đích','Có bối cảnh','Có yêu cầu đầu ra','Trung lập'];
+const NAMES = ['Hiện trạng có sự thật','Hiện trạng khách quan','Mong muốn đo được','Ràng buộc cụ thể','Ba dòng khớp nhau'];
+const LV = ['Chưa đạt','Gần đạt','Đạt'];
 const val = id => document.getElementById(id).value.trim();
 const esc = s => String(s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 /* ---------- LUẬT CỨNG: chạy trên trình duyệt, không cần AI ---------- */
 const NUM = /\d/;
 const TIME = /(\d+\s*(ngày|tuần|tháng|năm|giờ|tiếng|phút|kỳ|học kỳ))|(tháng\s*\d+)|(trước|trong vòng|hạn|deadline|cuối (kỳ|năm|tháng))/i;
-const EMO = /(rất lo|lo lắng|sợ|áp lực|chán|kém|tệ|stress|buồn|hoang mang)/i;
+const EMO = /(rất lo|lo lắng|sợ|áp lực|chán|kém|tệ|yếu|dở|stress|buồn|hoang mang|tự ti|ngại)/i;
+const MEASURE = /(\d+\s*(điểm|%|giờ|tiếng|bài|dự án|project|chứng chỉ))|(toeic|ielts|gpa|jlpt|n[1-5]\b|điểm|chứng chỉ|đã làm|đã học|biết dùng)/i;
+const TARGET = /(\d)|(đạt|lấy được|có được|xin được|hoàn thành|đậu|pass)/i;
+const DEADLINE = /(\d+\s*(ngày|tuần|tháng|năm|kỳ))|(tháng\s*\d+)|(trước|trong vòng|hạn|deadline|cuối (kỳ|năm|tháng)|hè|tết)/i;
 const LEAD = /(đúng không|phải không|nhỉ\s*\??|chắc là|ai cũng|là đủ rồi|rất hay|khá dở|mình thấy .*(hay|dở|ổn))/i;
 const OUTFMT = /(bảng|danh sách|liệt kê|\d+\s*(bước|ý|gạch đầu dòng)|theo tuần|theo ngày|dạng|format|định dạng|so sánh)/i;
 
 function ruleCheck(d){
   const q = (t,re)=>{const m=t.match(re);return m?'"'+m[0]+'"':''};
-  const c = [
-    NUM.test(d.current) && d.current.length>15
-      ? {pass:true, reason:'Hiện trạng có thông tin cụ thể, kiểm tra được (có số liệu/mốc). AI biết bạn đang đứng ở đâu để không phải đoán trình độ của bạn.'}
-      : {pass:false, reason:'Hiện trạng chưa có thông tin kiểm tra được như năm học, điểm số, kỹ năng đã có. Thiếu phần này, AI phải đoán trình độ của bạn nên sẽ trả lời chung chung. Gợi ý: "Sinh viên năm 2, TOEIC 350, chưa từng thuyết trình bằng tiếng Anh".'},
-    TIME.test(d.goal) && d.goal.length>10
-      ? {pass:true, reason:'Mong muốn có đích rõ và có mốc thời gian/thước đo ('+q(d.goal,TIME)+'). AI biết bạn cần đến đâu và khi nào.'}
-      : {pass:false, reason:'Mong muốn chưa có mốc thời gian hoặc thước đo, nên AI không biết thế nào là "đạt". Gợi ý: thêm con số và hạn chót, ví dụ "đạt TOEIC 550 trước tháng 6".'},
-    NUM.test(d.constraint)
-      ? {pass:true, reason:'Ràng buộc có giới hạn cụ thể bằng con số. AI có thể chia kế hoạch vừa với thời gian/nguồn lực của bạn.'}
-      : {pass:false, reason:'Ràng buộc chưa có con số. "Ít thời gian" với mỗi người một khác, nên AI phải đoán. Gợi ý: "mỗi ngày rảnh 30 phút, cuối tuần 2 giờ, không có tiền học trung tâm".'},
-    d.prompt.length>20
-      ? {pass:true, reason:'Prompt có nội dung để thấy được bạn hỏi để làm gì.'}
-      : {pass:false, reason:'Prompt quá ngắn nên chưa thấy rõ mục đích. Gợi ý: mở đầu bằng "Lên kế hoạch…/So sánh…/Chấm…" để AI biết nhiệm vụ.'},
-    d.prompt.length>60 && NUM.test(d.prompt)
-      ? {pass:true, reason:'Prompt có đưa chi tiết (con số) từ problem statement vào, nên AI có bối cảnh để trả lời riêng cho bạn.'}
-      : {pass:false, reason:'Prompt chưa mang theo bối cảnh từ 3 dòng phía trên. AI chỉ đọc prompt, không đọc phần bạn viết ở trên. Gợi ý: chép hiện trạng, mong muốn, ràng buộc vào prompt.'},
-    OUTFMT.test(d.prompt)
-      ? {pass:true, reason:'Prompt nói rõ dạng kết quả muốn nhận ('+q(d.prompt,OUTFMT)+'), giúp câu trả lời dùng được ngay.'}
-      : {pass:false, reason:'Prompt chưa nói muốn nhận về dạng gì, nên AI sẽ tự chọn và thường trả về một đoạn văn dài. Gợi ý: "Trả về bảng theo tuần, mỗi tuần có mục tiêu và việc cần làm".'},
-    !LEAD.test(d.prompt)
-      ? {pass:true, reason:'Không thấy cụm từ cài sẵn đáp án. AI không bị dẫn dắt theo ý bạn muốn nghe.'}
-      : {pass:false, reason:'Prompt có cụm '+q(d.prompt,LEAD)+', tức là đã cài sẵn đáp án bạn muốn nghe. AI dễ chiều theo thay vì trả lời khách quan. Gợi ý: đổi thành câu hỏi mở, ví dụ "So sánh các cách học và ưu nhược điểm của từng cách".'}
-  ];
-  if (EMO.test(d.current)) c[0].reason += ' Lưu ý: có từ cảm xúc '+q(d.current,EMO)+'. Cảm xúc không giúp AI hiểu trình độ của bạn.';
-  return c.map((x,i)=>({id:i+1,name:NAMES[i],pass:x.pass,reason:x.reason}));
+  const lv = [];
+  // 1. Hiện trạng có sự thật
+  if (MEASURE.test(d.current)) lv.push([2,'Hiện trạng có thông tin đo được ('+q(d.current,MEASURE)+'). AI biết bạn đang đứng ở đâu nên không phải đoán trình độ của bạn.']);
+  else if (NUM.test(d.current) || d.current.length>25) lv.push([1,'Hiện trạng có thông tin chung về bạn nhưng chưa đo được năng lực (điểm số, kỹ năng, kết quả). AI vẫn phải đoán bạn giỏi đến đâu. Gợi ý: thêm một con số, ví dụ "TOEIC 350, chưa từng thuyết trình bằng tiếng Anh".']);
+  else lv.push([0,'Hiện trạng chưa có thông tin kiểm tra được. AI không biết bạn đang ở đâu nên sẽ trả lời kiểu "ai đọc cũng thấy đúng". Gợi ý: "Sinh viên năm 2, TOEIC 350, học tiếng Anh 1 buổi/tuần".']);
+  // 2. Hiện trạng khách quan
+  const emo = (d.current.match(new RegExp(EMO.source,'gi'))||[]);
+  if (!emo.length) lv.push([2,'Hiện trạng chỉ mô tả sự thật, không có từ cảm xúc. Rất tốt, AI không bị cảm xúc của bạn dẫn dắt.']);
+  else if (emo.length===1 && lv[0][0]>0) lv.push([1,'Hiện trạng có sự thật nhưng còn lẫn từ cảm xúc/tự đánh giá "'+emo[0]+'". "Yếu" với mỗi người một khác, AI phải đoán. Gợi ý: thay bằng sự thật, ví dụ đổi "khá yếu" thành "TOEIC 350".']);
+  else lv.push([0,'Hiện trạng chủ yếu là cảm xúc ('+emo.map(x=>'"'+x+'"').join(', ')+'). Cảm xúc là thật nhưng không giúp AI hiểu tình hình của bạn. Gợi ý: viết điều người khác kiểm tra được.']);
+  // 3. Mong muốn đo được
+  const t = TARGET.test(d.goal), dl = DEADLINE.test(d.goal);
+  if (t && dl) lv.push([2,'Mong muốn có cả đích đo được lẫn hạn chót ('+q(d.goal,DEADLINE)+'). AI biết bạn cần đến đâu và khi nào.']);
+  else if (t || dl) lv.push([1,'Mong muốn mới có '+(t?'đích':'hạn chót')+', còn thiếu '+(t?'hạn chót':'đích đo được')+'. Gợi ý: viết đủ cả hai, ví dụ "đạt TOEIC 550 trước tháng 6".']);
+  else lv.push([0,'Mong muốn còn chung chung, AI không biết thế nào là "đạt". Gợi ý: thêm con số và hạn chót, ví dụ "đạt TOEIC 550 trước tháng 6".']);
+  // 4. Ràng buộc cụ thể
+  if (NUM.test(d.constraint)) lv.push([2,'Ràng buộc có giới hạn bằng con số. AI có thể chia kế hoạch vừa sức với thời gian/nguồn lực của bạn.']);
+  else if (d.constraint.length>15) lv.push([1,'Ràng buộc đã nêu được loại giới hạn nhưng chưa có con số. "Ít thời gian" với mỗi người một khác, nên AI phải đoán. Gợi ý: "mỗi ngày rảnh 30 phút, cuối tuần 2 giờ".']);
+  else lv.push([0,'Ràng buộc chưa rõ. Không biết giới hạn của bạn, AI dễ đưa ra kế hoạch "trên giấy" không làm nổi. Gợi ý: nêu thời gian, tiền, công cụ bạn có.']);
+  // 5. Ba dòng khớp nhau – quy tắc nhanh không đọc hiểu được, chỉ cho tối đa 1
+  const words = s => new Set(s.toLowerCase().split(/[^\p{L}\d]+/u).filter(w=>w.length>=4));
+  const cw = words(d.current), shared = [...words(d.goal)].filter(w=>cw.has(w));
+  if (shared.length) lv.push([1,'Mong muốn có nhắc lại chủ đề của hiện trạng ("'+shared[0]+'"), nên ba dòng có liên quan. Riêng việc mong muốn có khả thi với ràng buộc hay không thì quy tắc nhanh không đọc hiểu được, nên tạm chấm 1 điểm. Khi AI chấm lại, tiêu chí này mới được xét đủ.']);
+  else lv.push([0,'Mong muốn chưa thấy liên quan rõ tới hiện trạng (không có chủ đề chung). Gợi ý: mong muốn nên nói tiếp câu chuyện của hiện trạng, ví dụ hiện trạng "TOEIC 350" → mong muốn "TOEIC 550".']);
+  return lv.map((x,i)=>({id:i+1,name:NAMES[i],level:x[0],max:2,label:LV[x[0]],reason:x[1]}));
 }
 
 /* ====== DÁN LINK /exec CỦA APPS SCRIPT VÀO ĐÂY ====== */
@@ -196,19 +199,20 @@ function botSVG(mood, cls){
 document.getElementById('botTop').outerHTML = botSVG('idle');
 
 const MSG = {
-  star:  s => 'Wow, '+s+'/7! 🎉 Prompt này rõ ràng đến mức AI gần như không phải đoán gì cả. Xem lại các dòng phía dưới để giữ phong độ nhé!',
-  happy: s => s+'/7, khá ổn rồi đó! 👍 Còn vài chỗ AI vẫn phải đoán. Sửa theo gợi ý bên dưới là lên điểm ngay.',
-  cheer: s => s+'/7, chưa sao cả! 💪 Đây chính là lý do mình luyện tập. Mỗi tiêu chí chưa đạt là một chỗ AI phải tự đoán về bạn. Sửa từng chỗ theo gợi ý rồi bấm chấm lại nha!'
+  star:  (s,t) => 'Wow, '+s+'/'+t+'! 🎉 Problem statement này rõ ràng đến mức AI gần như không phải đoán gì về bạn. Giữ nguyên phong độ này khi viết prompt nhé!',
+  happy: (s,t) => s+'/'+t+', khá ổn rồi đó! 👍 Còn vài chỗ AI vẫn phải đoán. Sửa theo gợi ý bên dưới là trọn điểm ngay.',
+  cheer: (s,t) => s+'/'+t+', chưa sao cả! 💪 Đây chính là lý do mình luyện tập. Mỗi điểm còn thiếu là một chỗ AI phải tự đoán về bạn. Sửa từng chỗ theo gợi ý rồi bấm chấm lại nha!'
 };
-const moodOf = s => s>=6?'star':(s>=4?'happy':'cheer');
-const colorOf = s => s>=6?'#34d399':(s>=4?'#22d3ee':'#fb7185');
+const pct = (s,t) => t ? s/t : 0;
+const moodOf = (s,t) => pct(s,t)>=0.85?'star':(pct(s,t)>=0.6?'happy':'cheer');
+const colorOf = (s,t) => pct(s,t)>=0.85?'#34d399':(pct(s,t)>=0.6?'#22d3ee':'#fb7185');
 
 async function submitForm(){
-  const d = {name:val('name'), current:val('current'), goal:val('goal'), constraint:val('constraint'), prompt:val('prompt')};
-  const empty = ['current','goal','constraint','prompt'].filter(k=>!d[k]);
+  const d = {name:val('name'), current:val('current'), goal:val('goal'), constraint:val('constraint')};
+  const empty = ['current','goal','constraint'].filter(k=>!d[k]);
   if (empty.length){
     show('<div class="card" style="display:flex;gap:12px;align-items:center">'+botSVG('cheer')+
-         '<div class="bubble">Ơ, bạn còn để trống <b>'+empty.length+' ô</b>. Chipi cần đủ 4 ô mới chấm công bằng được nè 🙏</div></div>');
+         '<div class="bubble">Ơ, bạn còn để trống <b>'+empty.length+' ô</b>. Chipi cần đủ 3 ô mới chấm công bằng được nè 🙏</div></div>');
     return;
   }
   const btn = document.getElementById('btn');
@@ -220,10 +224,10 @@ async function submitForm(){
     render(r, false);
   } catch (err) {
     console.warn('Lỗi máy chấm AI:', err);
-    const c = ruleCheck(d), score = c.filter(x=>x.pass).length;
+    const c = ruleCheck(d), score = c.reduce((a,x)=>a+x.level,0);
     callApi({action:'fallback', data:d, score:score}).catch(()=>{});
-    render({criteria:c, score:score, total:7,
-            fixes:c.filter(x=>!x.pass).slice(0,3).map(x=>x.name+': '+(x.reason.split('Gợi ý: ')[1]||x.reason)),
+    render({criteria:c, score:score, total:c.length*2,
+            fixes:c.filter(x=>x.level<2).slice(0,3).map(x=>x.name+': '+(x.reason.split('Gợi ý: ')[1]||x.reason)),
             guesses:[]}, true);
   } finally {
     btn.disabled = false; btn.textContent = '🔁 Nhờ Chipi chấm lại';
@@ -231,25 +235,27 @@ async function submitForm(){
 }
 
 function render(r, isRule){
-  const s = r.score, mood = moodOf(s);
+  const s = r.score, t = r.total, mood = moodOf(s,t);
   let h = '<div class="card">';
   h += '<div class="resHead">'+botSVG(mood)+
-       '<div class="bubble" style="flex:1">'+MSG[mood](s)+'</div>'+
-       '<div class="ring" style="--p:'+Math.round(s/r.total*100)+';--c:'+colorOf(s)+'"><div><span>'+s+'/'+r.total+'<small>điểm</small></span></div></div></div>';
+       '<div class="bubble" style="flex:1">'+MSG[mood](s,t)+'</div>'+
+       '<div class="ring" style="--p:'+Math.round(s/r.total*100)+';--c:'+colorOf(s,t)+'"><div><span>'+s+'/'+r.total+'<small>điểm</small></span></div></div></div>';
   if (isRule) {
     h += '<div class="note">⚡ <b>Lần này Chipi chấm bằng "bộ quy tắc nhanh"</b> vì bộ não AI của Chipi đang quá tải (cả lớp cùng bấm) hoặc tạm nghỉ.<br>'+
-         'Bộ quy tắc nhanh chỉ kiểm tra <b>hình thức</b>: có con số không, có mốc thời gian không, có cụm cài sẵn đáp án như "đúng không?" không. '+
+         'Bộ quy tắc nhanh chỉ kiểm tra <b>hình thức</b>: có con số không, có mốc thời gian không, có từ cảm xúc thay cho sự thật không. '+
          'Nó <b>chưa đọc hiểu nội dung</b> như AI, nên điểm có thể cao hoặc thấp hơn thực tế một chút.<br>'+
          '👉 Bạn cứ sửa bài theo gợi ý bên dưới, rồi bấm <b>Chấm lại</b> sau khoảng 1 phút để Chipi chấm chi tiết bằng AI nhé!</div>';
   }
   h += '<div class="crit">';
   r.criteria.forEach(c => {
-    h += '<div class="ci '+(c.pass?'ok':'')+'"><h4>'+(c.pass?'✅':'❌')+' '+c.id+'. '+esc(c.name)+
-         ' <span class="tag">'+(c.pass?'Đạt':'Chưa đạt')+'</span><span class="part">'+(c.id<=3?'Mô tả vấn đề':'Prompt')+'</span></h4>'+
+    const lv = (typeof c.level==='number') ? c.level : (c.pass?2:0), mx = c.max||2;
+    const cls = lv>=mx?'ok':(lv>0?'mid':''), ic = lv>=mx?'✅':(lv>0?'🟡':'❌');
+    h += '<div class="ci '+cls+'"><h4>'+ic+' '+c.id+'. '+esc(c.name)+
+         ' <span class="tag">'+lv+'/'+mx+' · '+esc(c.label||LV[lv])+'</span></h4>'+
          '<p>'+esc(c.reason)+'</p></div>';
   });
   h += '</div>';
-  if (r.fixes && r.fixes.length) h += '<h3>🛠️ Sửa ngay 3 việc này</h3><ol>'+r.fixes.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>';
+  if (r.fixes && r.fixes.length) h += '<h3>🛠️ Sửa ngay những việc này</h3><ol>'+r.fixes.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>';
   if (r.guesses && r.guesses.length) h += '<h3>🔮 Những điều AI sẽ phải đoán về bạn</h3><ul>'+r.guesses.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
   h += '<div class="think">🧠 <b>Phản biện ngược lại Chipi:</b> Chipi cũng là AI, nên cũng có thể chấm sai. Bạn thấy tiêu chí nào chấm chưa đúng? Dựa vào đâu?</div>';
   h += '</div>';
