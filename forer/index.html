@@ -89,6 +89,11 @@ button.sec{background:#ffffff1a;box-shadow:none}
 .tag2.on{background:#34d39933;color:#bbf7d0}
 .roomrow{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(10,14,40,.55);margin-top:8px;cursor:pointer;font-weight:700}
 .roomrow:hover{border-color:var(--cy)} .roomrow span.m{margin-left:auto;font-weight:400;color:var(--mut);font-size:13px}
+.tiles{display:flex;gap:8px;margin-top:14px}.tile{flex:1;background:rgba(255,255,255,.06);border-radius:12px;padding:10px 4px;text-align:center}.tile .big{font-size:34px}.tile .mut{font-size:12px}
+#tmr{position:fixed;top:10px;right:10px;z-index:50;background:rgba(15,20,50,.92);border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:8px 12px;color:#fff;font-weight:800;text-align:center;box-shadow:0 4px 18px rgba(0,0,0,.4)}
+#tmr .tm{font-size:26px;font-variant-numeric:tabular-nums;cursor:pointer}#tmr.end{background:#b91c1c;animation:bl .6s infinite alternate}@keyframes bl{to{opacity:.55}}
+#tmr .set{display:none;margin-top:6px;gap:6px;align-items:center;font-size:12px;font-weight:600}#tmr.open .set{display:flex}
+#tmr input{width:54px;padding:5px;border-radius:8px;border:0;font-size:14px;text-align:center}#tmr button{width:auto;margin:0;padding:6px 10px;font-size:13px;border-radius:8px}
 </style>
 </head>
 <body>
@@ -187,11 +192,14 @@ const lsSet = (k,v) => { try{ localStorage.setItem(k,v); }catch(e){} };
 const msg = (t) => '<div class="card" style="display:flex;gap:12px;align-items:center">'+botSVG('think')+'<div class="bubble" style="flex:1">'+t+'</div></div>';
 
 /* ================= HỌC VIÊN: vào đúng phòng bằng ?room=0312-A ================= */
+const CID = (()=>{ let v=lsGet('forer_cid'); if(!v){ v=Math.random().toString(36).slice(2,10); lsSet('forer_cid',v); } return v; })();
+const stage = (n)=>callApi({action:'forer_stage', room:ROOM, id:CID, stage:n}).catch(()=>{});
 async function studentInit(){
   app().innerHTML = msg('Đang vào phòng <b>'+ROOM+'</b><span class="dots"></span>');
   let s;
   try { s = (await callApi({action:'forer_state', room:ROOM})).state; }
   catch(e){ app().innerHTML = msg('😕 '+e.message+'<div style="margin-top:10px"><a href="./" style="color:#4338ca;font-weight:700">Xem danh sách phòng hôm nay</a></div>'); return; }
+  stage(1);
   const my = lsGet('forer_my_'+ROOM);
   if (s.reveal) return viewReveal(s, my!=null?Number(my):null);
   if (my!=null) return viewWait(Number(my));
@@ -228,6 +236,7 @@ function viewAnalyzing(){
 }
 
 function viewResult(){
+  stage(2);
   const name = PROFILE[(ans.color||'').slice(0,2)] || 'Người Quan Sát Độc Lập';
   let h='<div class="card"><div style="display:flex;gap:12px;align-items:center">'+botSVG('star')+
     '<div><div class="mut">Hồ sơ của bạn</div><div class="profile">'+name+'</div></div></div>';
@@ -241,7 +250,7 @@ function viewResult(){
     $('send').disabled=true; $('send').textContent='Đang gửi…';
     const rating=Number($('rt').value);
     lsSet('forer_my_'+ROOM, rating);
-    try { await callApi({action:'forer_submit', room:ROOM, rating, choices:ans}); } catch(e){ console.warn(e); }
+    try { await callApi({action:'forer_submit', room:ROOM, id:CID, rating, choices:ans}); } catch(e){ console.warn(e); }
     viewWait(rating);
   };
 }
@@ -333,31 +342,59 @@ function openAdminRoom(room){
 }
 async function adminRoomLoop(){
   const my = adminRoom;
+  if (!$('tmr')) mountTimer(my);
   try{ renderAdminRoom((await callApi({action:'forer_state', room:my})).state); }
   catch(e){ app().innerHTML='<div class="warn">Lỗi: '+e.message+'</div><button class="sec" id="bk">← Danh sách phòng</button>'; $('bk').onclick=backToLobby; return; }
   setTimeout(()=>{ if (adminRoom===my) adminRoomLoop(); }, 3000);
 }
-function backToLobby(){ adminRoom=''; history.replaceState(null,'','?admin='+encodeURIComponent(ADMIN)); adminLobby(); }
+function backToLobby(){ unmountTimer(); adminRoom=''; history.replaceState(null,'','?admin='+encodeURIComponent(ADMIN)); adminLobby(); }
+function tilesHTML(s){
+  const t=(id,v,l)=>'<div class="tile"><div class="big" id="'+id+'">'+v+'</div><div class="mut">'+l+'</div></div>';
+  return '<div class="tiles">'+t('tj',s.joined,'đã vào phòng')+t('td',s.done,'làm xong 8 câu')+t('cn',s.n,'đã gửi đánh giá')+'</div>';
+}
 function renderAdminRoom(s){
-  const key = s.room+'|'+s.reveal+'|'+(s.reveal ? s.n+','+s.knew+','+s.fresh : '');
-  if (key === adminKey){ if ($('cn')) $('cn').textContent = s.n; return; }
+  const key = s.room+'|'+s.reveal+'|'+(s.reveal ? s.n+','+s.knew+','+s.fresh+','+s.joined+','+s.done : '');
+  if (key === adminKey){ if ($('cn')) $('cn').textContent = s.n; if ($('tj')) $('tj').textContent = s.joined; if ($('td')) $('td').textContent = s.done; return; }
   adminKey = key;
   let h='<div class="card admin"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div class="roomcode">'+s.room+'</div>'+
     '<span class="tag2'+(s.reveal?' on':'')+'">'+(s.reveal?'ĐÃ LẬT BÀI':'đang thu')+'</span></div>'+
     '<div class="row"><button id="rv">'+(s.reveal?'🙈 Ẩn kết quả':'🎬 Lật bài cho cả lớp')+'</button><button class="sec" id="bk">← Các phòng</button></div></div>';
   if (s.reveal){
-    h+=revealBody(s,null)+'<div class="mut center" style="margin-top:10px">Biết trước: '+s.knew+' · Chưa biết: '+s.fresh+'</div>';
+    h+=revealBody(s,null)+'<div class="card">'+tilesHTML(s)+'</div><div class="mut center" style="margin-top:10px">Biết trước: '+s.knew+' · Chưa biết: '+s.fresh+'</div>';
   } else {
     const link = studentLink(s.room);
     h+='<div class="card center"><div class="mut" style="margin-bottom:10px">Học viên quét mã này để vào đúng phòng <b>'+s.room+'</b></div>'+
        '<div class="qrbox">'+qrSVG(link)+'</div>'+
        '<div class="mut" style="margin-top:10px;word-break:break-all">'+link+'</div>'+
-       '<div style="margin-top:14px" class="mut">Đã nhận</div><div class="big" id="cn">'+s.n+'</div><div class="mut">đánh giá</div></div>';
+       tilesHTML(s)+'</div>';
   }
   app().innerHTML=h;
   $('rv').onclick=async()=>{ try{ renderAdminRoom((await callApi({action:'forer_reveal',room:s.room,on:!s.reveal,key:ADMIN})).state); }catch(e){ alert(e.message); } };
   $('bk').onclick=backToLobby;
 }
+
+/* ===== Đồng hồ đếm ngược (giảng viên) — lưu trong trình duyệt giảng viên, theo phòng ===== */
+let tmrI=null;
+function mountTimer(room){
+  unmountTimer();
+  const K='forer_tmr_'+room;
+  const el=document.createElement('div'); el.id='tmr';
+  el.innerHTML='<div class="tm" id="tmv" title="Bấm để đặt giờ">⏱ --:--</div><div class="set"><input id="tmin" type="number" min="1" max="180" value="'+(lsGet('forer_tmin')||10)+'"> phút <button id="tgo">▶</button><button class="sec" id="tst">■</button></div>';
+  document.body.appendChild(el);
+  $('tmv').onclick=()=>el.classList.toggle('open');
+  $('tgo').onclick=()=>{ const m=Math.max(1,Math.min(180,Number($('tmin').value)||10)); lsSet('forer_tmin',m); lsSet(K,Date.now()+m*60000); el.classList.remove('open'); tick(); };
+  $('tst').onclick=()=>{ lsSet(K,''); el.classList.remove('open'); tick(); };
+  let beeped=false;
+  function tick(){
+    const end=Number(lsGet(K)||0), v=$('tmv'); if(!v) return;
+    if(!end){ v.textContent='⏱ --:--'; el.classList.remove('end'); beeped=false; return; }
+    const left=Math.ceil((end-Date.now())/1000);
+    if(left>0){ v.textContent='⏱ '+String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0'); el.classList.remove('end'); beeped=false; }
+    else { v.textContent='⏰ Hết giờ'; el.classList.add('end'); if(!beeped){ beeped=true; try{ const c=new (window.AudioContext||window.webkitAudioContext)(), o=c.createOscillator(); o.connect(c.destination); o.frequency.value=880; o.start(); setTimeout(()=>o.stop(),600); }catch(e){} } }
+  }
+  tick(); tmrI=setInterval(tick,500);
+}
+function unmountTimer(){ clearInterval(tmrI); const e=document.getElementById('tmr'); if(e) e.remove(); }
 
 if (ADMIN) { ROOM ? adminRoomLoop() : adminLobby(); }
 else if (ROOM) studentInit();
