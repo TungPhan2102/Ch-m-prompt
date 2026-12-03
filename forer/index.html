@@ -82,13 +82,20 @@ input[type=range]{width:100%;accent-color:#22d3ee;margin-top:10px}
 .row{display:flex;gap:8px} .row button{margin-top:10px}
 button.sec{background:#ffffff1a;box-shadow:none}
 .admin{border:1px dashed var(--yl)}
+.roomcode{font-size:34px;font-weight:900;letter-spacing:2px;background:linear-gradient(90deg,var(--yl),var(--org));-webkit-background-clip:text;background-clip:text;color:transparent}
+.qrbox{background:#fff;border-radius:16px;padding:14px;display:inline-block;line-height:0}
+.qrbox svg{width:min(70vw,300px);height:auto;display:block}
+.tag2{display:inline-block;font-size:12px;padding:2px 9px;border-radius:99px;background:#fbbf2433;color:#fde68a}
+.tag2.on{background:#34d39933;color:#bbf7d0}
+.roomrow{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(10,14,40,.55);margin-top:8px;cursor:pointer;font-weight:700}
+.roomrow:hover{border-color:var(--cy)} .roomrow span.m{margin-left:auto;font-weight:400;color:var(--mut);font-size:13px}
 </style>
 </head>
 <body>
 <main>
   <div class="hero">
     <svg class="bot" id="botTop" viewBox="0 0 120 120"><use href="#chipi"/></svg>
-    <div><h1>Chipi · Phân tích tính cách</h1><p>Trả lời 4 câu, Chipi phân tích bạn trong 3 giây</p></div>
+    <div><h1>Chipi · Phân tích tính cách</h1><p>8 câu hỏi nhanh, Chipi phân tích tính cách của bạn</p></div>
   </div>
   <div id="app"></div>
   <footer>FPT Software Academy · Tư duy phản biện khi sử dụng AI</footer>
@@ -114,9 +121,10 @@ button.sec{background:#ffffff1a;box-shadow:none}
   </symbol>
  </defs>
 </svg>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js"></script>
 <script>
 const API_URL = 'https://script.google.com/macros/s/AKfycbyTrWfFcJCvHYm4ppMgluzLIPr_Czf01PUDraPgzXgPVcMs3OvYO9ChpqtM-PlfcyaVzQ/exec';
-const qs = new URLSearchParams(location.search), ADMIN = qs.get('admin') || '';
+const qs = new URLSearchParams(location.search), ADMIN = qs.get('admin') || '', ROOM = (qs.get('room') || '').toUpperCase();
 const $ = id => document.getElementById(id);
 const app = () => $('app');
 async function callApi(payload){
@@ -138,11 +146,30 @@ function botSVG(mood, cls){
 document.getElementById('botTop').outerHTML = botSVG('idle');
 
 /* ---------- Câu hỏi "cá nhân hoá" (chỉ để tạo cảm giác, không ảnh hưởng kết quả) ---------- */
+/* ---------- Hình ảnh (tự vẽ bằng SVG, không dùng ảnh bên ngoài) ---------- */
+function rng(seed){ return ()=>{ seed=(seed*16807)%2147483647; return (seed-1)/2147483646; }; }
+function blot(seed, col){            // vết mực đối xứng kiểu Rorschach
+  const r=rng(seed), id='g'+seed; let c='';
+  for(let i=0;i<16;i++){ const x=8+r()*44, y=10+r()*80, rad=4+r()*13; c+='<circle cx="'+x+'" cy="'+y+'" r="'+rad+'"/><circle cx="'+(120-x)+'" cy="'+y+'" r="'+rad+'"/>'; }
+  return '<svg viewBox="0 0 120 100" width="100%" height="92"><defs><filter id="'+id+'"><feGaussianBlur stdDeviation="3.2"/>'+
+    '<feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9"/></filter></defs><g filter="url(#'+id+')" fill="'+(col||'#e5e7ff')+'">'+c+'</g></svg>';
+}
+function vase(){                     // hình hai mặt / chiếc bình (tự vẽ)
+  return '<svg viewBox="0 0 160 120" width="100%" height="150"><rect width="160" height="120" fill="#e5e7ff"/>'+
+   '<path fill="#12163a" d="M0 0H46C48 8 50 14 52 20C56 24 58 28 56 32C62 38 68 44 66 47C62 49 58 49 58 52C62 54 62 57 58 58C61 61 61 64 57 66C58 72 56 78 50 82C46 92 44 104 46 120H0Z"/>'+
+   '<path fill="#12163a" d="M160 0 H114 C112 8 110 14 108 20 C104 24 102 28 104 32 C98 38 92 44 94 47 C98 49 102 49 102 52 C98 54 98 57 102 58 C99 61 99 64 103 66 C102 72 104 78 110 82 C114 92 116 104 114 120 H160 Z"/></svg>';
+}
+/* ---------- 8 câu: 4 câu Forer xen kẽ 4 câu hình ảnh, mỗi màn 1 câu ---------- */
+const AG = ['Đúng với tôi','Phân vân','Không đúng'];
 const Q = [
-  {k:'month', t:'1. Bạn sinh tháng mấy?', cls:'months', o:['T1','T2','T3','T4','T5','T6','T7','T8','T9','T10','T11','T12']},
-  {k:'color', t:'2. Chọn màu bạn thấy cuốn hút nhất lúc này', o:['🔵 Xanh dương','🟢 Xanh lá','🔴 Đỏ','🟡 Vàng','🟣 Tím','⚫ Đen']},
-  {k:'shape', t:'3. Chọn một hình', o:['▲ Tam giác','● Tròn','■ Vuông','✦ Ngôi sao']},
-  {k:'weekend', t:'4. Cuối tuần lý tưởng của bạn là…', o:['🏠 Ở nhà nạp năng lượng','🎉 Đi chơi với bạn bè','📚 Học thêm kỹ năng mới','🌄 Đi đâu đó một mình']}
+  {k:'f1', t:'Bạn thường đặt yêu cầu khá cao cho chính mình.', o:AG},
+  {k:'blot', t:'Chọn vết mực bạn thấy cuốn hút nhất', img:true, o:[blot(11,'#93c5fd'),blot(29,'#c4b5fd'),blot(47,'#fca5a5'),blot(73,'#86efac')], v:['A','B','C','D']},
+  {k:'vase', t:'Nhìn nhanh: bạn thấy gì ĐẦU TIÊN?', pic:vase(), o:['🏺 Một chiếc bình','👥 Hai khuôn mặt']},
+  {k:'f2', t:'Đôi khi bạn băn khoăn liệu mình đã quyết định đúng chưa.', o:AG},
+  {k:'color', t:'Chọn màu bạn thấy cuốn hút nhất lúc này', o:['🔵 Xanh dương','🟢 Xanh lá','🔴 Đỏ','🟡 Vàng','🟣 Tím','⚫ Đen']},
+  {k:'f3', t:'Bạn không phải lúc nào cũng nói hết suy nghĩ thật với người khác.', o:AG},
+  {k:'assoc', t:'Hình này gợi cho bạn liên tưởng đến điều gì?', pic:blot(5,'#e5e7ff').replace('height="92"','height="150"'), o:['🦋 Con bướm','🙂 Một khuôn mặt','🐻 Hai con vật','🔥 Ngọn lửa']},
+  {k:'f4', t:'Bạn cảm thấy mình còn nhiều khả năng chưa được khai thác.', o:AG}
 ];
 const ans = {};
 /* Tên "hồ sơ" đổi theo lựa chọn, nhưng nội dung 5 thẻ thì giống hệt cho mọi người */
@@ -155,26 +182,45 @@ const CARDS = [
   ['Xu hướng của bạn','Có lúc bạn hướng ngoại, hoà đồng và vui vẻ; có lúc lại hướng nội, dè dặt và chỉ muốn ở một mình.']
 ];
 const shuffle = a => a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
+const lsGet = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
+const lsSet = (k,v) => { try{ localStorage.setItem(k,v); }catch(e){} };
+const msg = (t) => '<div class="card" style="display:flex;gap:12px;align-items:center">'+botSVG('think')+'<div class="bubble" style="flex:1">'+t+'</div></div>';
 
+/* ================= HỌC VIÊN: vào đúng phòng bằng ?room=0312-A ================= */
+async function studentInit(){
+  app().innerHTML = msg('Đang vào phòng <b>'+ROOM+'</b><span class="dots"></span>');
+  let s;
+  try { s = (await callApi({action:'forer_state', room:ROOM})).state; }
+  catch(e){ app().innerHTML = msg('😕 '+e.message+'<div style="margin-top:10px"><a href="./" style="color:#4338ca;font-weight:700">Xem danh sách phòng hôm nay</a></div>'); return; }
+  const my = lsGet('forer_my_'+ROOM);
+  if (s.reveal) return viewReveal(s, my!=null?Number(my):null);
+  if (my!=null) return viewWait(Number(my));
+  viewQuiz();
+}
 function viewQuiz(){
-  let h = '<div class="card"><div style="display:flex;gap:12px;align-items:center">'+botSVG('happy')+
-    '<div class="bubble">Chipi sẽ phân tích tính cách của bạn dựa trên 4 lựa chọn nhanh. Làm thật nhanh, theo cảm giác đầu tiên nhé!</div></div>';
-  Q.forEach(q=>{
-    h += '<div class="q">'+q.t+'</div><div class="opts '+(q.cls||'')+'">'+
-      q.o.map(o=>'<div class="opt" data-k="'+q.k+'" data-v="'+o+'">'+o+'</div>').join('')+'</div>';
-  });
-  h += '<div class="bar"><i id="prog"></i></div><button id="go" disabled>🔮 Nhờ Chipi phân tích</button></div>';
-  app().innerHTML = h;
+  app().innerHTML='<div class="card"><div style="display:flex;gap:12px;align-items:center">'+botSVG('happy')+
+    '<div class="bubble">Chipi sẽ phân tích tính cách của bạn qua <b>8 câu hỏi nhanh</b>, gồm câu tự đánh giá và câu hình ảnh. Trả lời theo <b>cảm giác đầu tiên</b>, đừng nghĩ lâu nhé!</div></div>'+
+    '<button id="go">🚀 Bắt đầu</button></div>';
+  $('go').onclick=()=>askQ(0);
+}
+function askQ(i){
+  if (i>=Q.length) return viewAnalyzing();
+  const q=Q[i];
+  let h='<div class="card"><div class="mut">Câu '+(i+1)+'/'+Q.length+'</div><div class="bar"><i style="width:'+(i/Q.length*100)+'%"></i></div>'+
+        '<div class="q" style="font-size:17px">'+q.t+'</div>';
+  if (q.pic) h+='<div style="margin:6px 0 10px;border-radius:12px;overflow:hidden">'+q.pic+'</div>';
+  h+='<div class="opts'+(q.o.length===3?'" style="grid-template-columns:1fr':'')+'">'+
+     q.o.map((o,j)=>'<div class="opt" data-j="'+j+'">'+o+'</div>').join('')+'</div></div>';
+  app().innerHTML=h;
   document.querySelectorAll('.opt').forEach(el=>el.onclick=()=>{
-    document.querySelectorAll('.opt[data-k="'+el.dataset.k+'"]').forEach(x=>x.classList.remove('sel'));
-    el.classList.add('sel'); ans[el.dataset.k]=el.dataset.v;
-    const n=Object.keys(ans).length; $('prog').style.width=(n/Q.length*100)+'%'; $('go').disabled = n<Q.length;
+    el.classList.add('sel'); const j=+el.dataset.j;
+    ans[q.k]= q.v ? q.v[j] : q.o[j];
+    setTimeout(()=>askQ(i+1), 220);
   });
-  $('go').onclick = viewAnalyzing;
 }
 
 function viewAnalyzing(){
-  const steps=['Đọc lựa chọn của bạn','Đối chiếu 12.480 hồ sơ tính cách','Tổng hợp phân tích'];
+  const steps=['Đọc 8 câu trả lời của bạn','Phân tích phản xạ với hình ảnh','Đối chiếu 12.480 hồ sơ tính cách'];
   app().innerHTML='<div class="card" style="display:flex;gap:12px;align-items:center">'+botSVG('think','thinking')+
     '<div class="bubble" style="flex:1"><span id="st">'+steps[0]+'</span><span class="dots"></span><div class="bar"><i id="pg"></i></div></div></div>';
   let i=0; const t=setInterval(()=>{ i++; $('pg').style.width=Math.min(100,i*34)+'%'; if(steps[i]) $('st').textContent=steps[i];
@@ -194,8 +240,8 @@ function viewResult(){
   $('send').onclick=async()=>{
     $('send').disabled=true; $('send').textContent='Đang gửi…';
     const rating=Number($('rt').value);
-    try { localStorage.setItem('forer_my', rating); } catch(e){}
-    try { await callApi({action:'forer_submit', rating, choices:ans}); } catch(e){ console.warn(e); }
+    lsSet('forer_my_'+ROOM, rating);
+    try { await callApi({action:'forer_submit', room:ROOM, rating, choices:ans}); } catch(e){ console.warn(e); }
     viewWait(rating);
   };
 }
@@ -210,7 +256,7 @@ function viewWait(my){
 async function poll(my){
   clearTimeout(timer);
   try{
-    const s=(await callApi({action:'forer_state'})).state;
+    const s=(await callApi({action:'forer_state', room:ROOM})).state;
     if (s.reveal) return viewReveal(s, my);
     if ($('cnt')) $('cnt').textContent = s.n+' bạn đã gửi đánh giá';
   }catch(e){ console.warn(e); }
@@ -226,38 +272,96 @@ function revealBody(s, my){
    '<div class="mut">Cả lớp chấm trung bình</div><div class="big">'+s.avg+'%</div>'+
    '<div class="mut">'+s.n+' người đã đánh giá'+(my!=null?' · bạn chấm '+my+'%':'')+'</div>'+histHTML(s)+'</div>';
   h+='<div class="card"><div style="display:flex;gap:12px;align-items:center">'+botSVG('cheer')+
-   '<div class="bubble">Chipi thú nhận: <b>không có phân tích nào cả</b>. 4 câu bạn chọn không hề được dùng. <b>Tất cả mọi người nhận cùng 5 câu</b>, chỉ đổi tên hồ sơ và thứ tự.</div></div>'+
+   '<div class="bubble">Chipi thú nhận: <b>không có phân tích nào cả</b>. 8 câu bạn trả lời không hề được dùng. <b>Tất cả mọi người nhận cùng 5 câu</b>, chỉ đổi tên hồ sơ và thứ tự.</div></div>'+
    '<div class="note" style="margin-top:14px">🔬 Đây là <b>hiệu ứng Forer</b> (Bertram Forer, 1949): ta dễ tin một lời mô tả <b>mơ hồ, áp dụng cho ai cũng đúng</b> là đang nói riêng về mình, nhất là khi nó <b>khen mình</b> và được gắn mác "chuyên gia" hay "AI".</div>'+
    '<div class="think">🧠 <b>Câu hỏi cho bạn:</b> Khi một AI thật khen bài của bạn "rất sâu sắc, có tiềm năng", bạn có kiểm tra xem lời khen đó cụ thể đến đâu không?</div>';
   return h+'</div>';
 }
 function viewReveal(s, my){
   let h=revealBody(s,my);
-  let asked=false; try{asked=localStorage.getItem('forer_knew_r'+s.round)==='1';}catch(e){}
+  const asked = lsGet('forer_knew_'+ROOM)==='1';
   if(!asked) h+='<div class="card" id="kq"><div class="q" style="margin-top:0">Bạn đã biết thí nghiệm này từ trước chưa?</div>'+
     '<div class="row"><button class="sec" id="k1">Biết rồi</button><button class="sec" id="k0">Chưa biết</button></div></div>';
   app().innerHTML=h;
-  const send=knew=>{ try{localStorage.setItem('forer_knew_r'+s.round,'1');}catch(e){} callApi({action:'forer_knew',knew}).catch(()=>{}); $('kq').innerHTML='<div class="center mut">Cảm ơn bạn!</div>'; };
+  const send=knew=>{ lsSet('forer_knew_'+ROOM,'1'); callApi({action:'forer_knew',room:ROOM,knew}).catch(()=>{}); $('kq').innerHTML='<div class="center mut">Cảm ơn bạn!</div>'; };
   if(!asked){ $('k1').onclick=()=>send(true); $('k0').onclick=()=>send(false); }
 }
 
-/* ---------- Trang giảng viên: ?admin=MÃ ---------- */
-function viewAdmin(s){
-  let h='<div class="card admin"><b>🎛️ Bảng điều khiển giảng viên</b> · Lượt '+s.round+' · '+(s.reveal?'<span style="color:var(--ok)">ĐÃ LẬT BÀI</span>':'<span style="color:var(--yl)">đang thu</span>')+
-    '<div class="row"><button id="rv">'+(s.reveal?'🙈 Ẩn kết quả':'🎬 Lật bài cho cả lớp')+'</button><button class="sec" id="nr">🔄 Lượt mới (lớp mới)</button></div>'+
-    '<div class="mut" style="margin-top:8px">Biết trước: '+s.knew+' · Chưa biết: '+s.fresh+'</div></div>';
-  if (s.reveal) h += revealBody(s,null);
-  else h += '<div class="card center"><div class="mut">Đã nhận</div><div class="big">'+s.n+'</div><div class="mut">đánh giá · trung bình hiện tại sẽ hiện khi lật bài</div></div>';
-  app().innerHTML=h;
-  $('rv').onclick=async()=>{ try{ viewAdmin((await callApi({action:'forer_reveal',on:!s.reveal,key:ADMIN})).state);}catch(e){alert(e.message);} };
-  $('nr').onclick=async()=>{ if(!confirm('Mở lượt mới? Số liệu lượt cũ vẫn được giữ trong Sheet.'))return; try{ viewAdmin((await callApi({action:'forer_newround',key:ADMIN})).state);}catch(e){alert(e.message);} };
-}
-async function adminLoop(){
-  try{ viewAdmin((await callApi({action:'forer_state'})).state); }catch(e){ app().innerHTML='<div class="warn">Lỗi: '+e.message+'</div>'; }
-  setTimeout(adminLoop, 4000);
+/* ================= LINK DỰ PHÒNG (không có mã phòng): liệt kê phòng hôm nay ================= */
+async function viewLobby(){
+  app().innerHTML = msg('Đang tìm phòng hôm nay<span class="dots"></span>');
+  try{
+    const r = await callApi({action:'forer_rooms'});
+    if (!r.rooms.length){ app().innerHTML = msg('Hôm nay chưa có phòng nào được mở. Bạn hãy quét mã QR trên màn hình của giảng viên nhé.'); return; }
+    let h='<div class="card"><div class="q" style="margin-top:0">Chọn phòng của lớp bạn</div>';
+    r.rooms.forEach(x=>{ h+='<div class="roomrow" data-r="'+x.room+'">🚪 '+x.room+'</div>'; });
+    app().innerHTML=h+'<div class="mut" style="margin-top:10px">Không chắc? Hãy hỏi giảng viên hoặc quét mã QR trên màn hình.</div></div>';
+    document.querySelectorAll('.roomrow').forEach(el=>el.onclick=()=>{ location.href='?room='+el.dataset.r; });
+  }catch(e){ app().innerHTML = msg('😕 '+e.message); }
 }
 
-if (ADMIN) adminLoop(); else viewQuiz();
+/* ================= GIẢNG VIÊN: ?admin=MÃ  (và &room=0312-A) ================= */
+let adminRoom = ROOM, adminKey = '';
+function studentLink(room){ return location.origin + location.pathname + '?room=' + room; }
+function qrSVG(text){
+  if (typeof qrcode==='undefined') return '<div style="padding:20px;color:#1e1b4b;line-height:1.4">Không tải được thư viện QR.<br>Hãy gửi link bên dưới cho học viên.</div>';
+  const q = qrcode(0,'M'); q.addData(text); q.make();
+  const n = q.getModuleCount(); let p='';
+  for (let r=0;r<n;r++) for (let c=0;c<n;c++) if (q.isDark(r,c)) p+='M'+c+','+r+'h1v1h-1z';
+  return '<svg viewBox="0 0 '+n+' '+n+'" shape-rendering="crispEdges"><path d="'+p+'" fill="#12163a"/></svg>';
+}
+
+async function adminLobby(){
+  try{
+    const r = await callApi({action:'forer_rooms'});
+    let h='<div class="card admin"><b>🎛️ Giảng viên</b> · Hôm nay '+r.day.slice(0,2)+'/'+r.day.slice(2)+
+      '<button id="nw">➕ Mở phòng mới</button></div>';
+    if (r.rooms.length){
+      h+='<div class="card"><div class="mut">Các phòng hôm nay (bấm để quay lại phòng)</div>';
+      r.rooms.forEach(x=>{ h+='<div class="roomrow" data-r="'+x.room+'">🚪 '+x.room+'<span class="tag2'+(x.reveal?' on':'')+'">'+(x.reveal?'đã lật bài':'đang thu')+'</span><span class="m">'+x.n+' đánh giá</span></div>'; });
+      h+='</div>';
+    }
+    app().innerHTML=h;
+    $('nw').onclick=async()=>{ $('nw').disabled=true; try{ const s=(await callApi({action:'forer_newroom',key:ADMIN})).state; openAdminRoom(s.room); }catch(e){ alert(e.message); $('nw').disabled=false; } };
+    document.querySelectorAll('.roomrow').forEach(el=>el.onclick=()=>openAdminRoom(el.dataset.r));
+  }catch(e){ app().innerHTML='<div class="warn">Lỗi: '+e.message+'</div>'; }
+}
+function openAdminRoom(room){
+  adminRoom = room; adminKey = '';
+  history.replaceState(null,'','?admin='+encodeURIComponent(ADMIN)+'&room='+room);
+  adminRoomLoop();
+}
+async function adminRoomLoop(){
+  const my = adminRoom;
+  try{ renderAdminRoom((await callApi({action:'forer_state', room:my})).state); }
+  catch(e){ app().innerHTML='<div class="warn">Lỗi: '+e.message+'</div><button class="sec" id="bk">← Danh sách phòng</button>'; $('bk').onclick=backToLobby; return; }
+  setTimeout(()=>{ if (adminRoom===my) adminRoomLoop(); }, 3000);
+}
+function backToLobby(){ adminRoom=''; history.replaceState(null,'','?admin='+encodeURIComponent(ADMIN)); adminLobby(); }
+function renderAdminRoom(s){
+  const key = s.room+'|'+s.reveal+'|'+(s.reveal ? s.n+','+s.knew+','+s.fresh : '');
+  if (key === adminKey){ if ($('cn')) $('cn').textContent = s.n; return; }
+  adminKey = key;
+  let h='<div class="card admin"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div class="roomcode">'+s.room+'</div>'+
+    '<span class="tag2'+(s.reveal?' on':'')+'">'+(s.reveal?'ĐÃ LẬT BÀI':'đang thu')+'</span></div>'+
+    '<div class="row"><button id="rv">'+(s.reveal?'🙈 Ẩn kết quả':'🎬 Lật bài cho cả lớp')+'</button><button class="sec" id="bk">← Các phòng</button></div></div>';
+  if (s.reveal){
+    h+=revealBody(s,null)+'<div class="mut center" style="margin-top:10px">Biết trước: '+s.knew+' · Chưa biết: '+s.fresh+'</div>';
+  } else {
+    const link = studentLink(s.room);
+    h+='<div class="card center"><div class="mut" style="margin-bottom:10px">Học viên quét mã này để vào đúng phòng <b>'+s.room+'</b></div>'+
+       '<div class="qrbox">'+qrSVG(link)+'</div>'+
+       '<div class="mut" style="margin-top:10px;word-break:break-all">'+link+'</div>'+
+       '<div style="margin-top:14px" class="mut">Đã nhận</div><div class="big" id="cn">'+s.n+'</div><div class="mut">đánh giá</div></div>';
+  }
+  app().innerHTML=h;
+  $('rv').onclick=async()=>{ try{ renderAdminRoom((await callApi({action:'forer_reveal',room:s.room,on:!s.reveal,key:ADMIN})).state); }catch(e){ alert(e.message); } };
+  $('bk').onclick=backToLobby;
+}
+
+if (ADMIN) { ROOM ? adminRoomLoop() : adminLobby(); }
+else if (ROOM) studentInit();
+else viewLobby();
 </script>
 </body>
 </html>
