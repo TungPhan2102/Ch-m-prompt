@@ -236,7 +236,7 @@ function askQ(i){
 }
 
 function viewAnalyzing(){
-  const steps=['Đọc 8 câu trả lời của bạn','Phân tích phản xạ với hình ảnh','Đối chiếu 12.480 hồ sơ tính cách'];
+  const steps=['Đọc 8 câu trả lời của bạn','Phân tích phản xạ với hình ảnh','Kiểm tra cách tư duy của bạn'];
   app().innerHTML='<div class="card" style="display:flex;gap:12px;align-items:center">'+botSVG('think','thinking')+
     '<div class="bubble" style="flex:1"><span id="st">'+steps[0]+'</span><span class="dots"></span><div class="bar"><i id="pg"></i></div></div></div>';
   let i=0; const t=setInterval(()=>{ i++; $('pg').style.width=Math.min(100,i*34)+'%'; if(steps[i]) $('st').textContent=steps[i];
