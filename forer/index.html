@@ -66,6 +66,7 @@ footer{margin-top:20px;text-align:center;color:var(--mut);font-size:12px}
 .opts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .opt{padding:12px;border:1px solid var(--line);border-radius:12px;background:rgba(10,14,40,.55);cursor:pointer;text-align:center;font-size:14.5px;transition:.15s;user-select:none}
 .opt:hover{border-color:var(--cy)} .opt.sel{border-color:var(--cy);background:#22d3ee22;box-shadow:0 0 0 2px #22d3ee55}
+.lg .opt{text-align:left}
 .months{grid-template-columns:repeat(4,1fr)} .months .opt{padding:9px 4px}
 .q{font-weight:700;color:var(--cy);margin:16px 0 8px}
 .bar{height:8px;border-radius:99px;background:#ffffff1a;overflow:hidden;margin-top:10px}
@@ -166,15 +167,22 @@ function vase(){                     // hình hai mặt / chiếc bình (tự v�
 }
 /* ---------- 8 câu: 4 câu Forer xen kẽ 4 câu hình ảnh, mỗi màn 1 câu ---------- */
 const AG = ['Đúng với tôi','Phân vân','Không đúng'];
+const STROKES = (()=>{
+  const w = (inner,l)=>'<svg viewBox="0 0 120 90" width="100%" style="max-width:120px"><g fill="none" stroke="#c7d2fe" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">'+inner+'</g></svg><div style="font-weight:800;margin-top:4px">'+l+'</div>';
+  let p=[]; for(let i=0;i<300;i++){ const t=i/300*5.2*Math.PI, r=3+t*2.6; p.push((60+r*Math.cos(t)).toFixed(1)+','+(45+r*Math.sin(t)*0.95).toFixed(1)); }
+  const dots=[[18,24,4],[44,60,6],[30,70,3],[70,22,5],[92,56,4],[100,24,3],[62,48,2.5],[84,76,5],[12,52,2.5],[52,14,3]].map(d=>'<circle cx="'+d[0]+'" cy="'+d[1]+'" r="'+d[2]+'" fill="#c7d2fe" stroke="none"/>').join('');
+  return [w('<polyline points="'+p.join(' ')+'"/>','A'), w('<polyline points="10,62 26,22 42,66 58,18 74,70 90,24 110,60"/>','B'),
+          w('<path d="M8 45 C22 10 38 10 52 45 S82 80 96 45 S108 22 114 36"/>','C'), w(dots,'D')];
+})();
 const Q = [
-  {k:'f1', t:'Bạn thường đặt yêu cầu khá cao cho chính mình.', o:AG},
+  {k:'f1', t:"Bạn vừa nộp xong một bài tập quan trọng. Trong lúc chờ kết quả, bạn thường:", lg:true, o:["A. Mở lại bài đọc thêm lần nữa vì vẫn thấy chỗ chưa ưng", "B. Thấy đủ tốt rồi và chuyển sang việc khác", "C. Hỏi bạn bè xem bài của mình ổn chưa", "D. Nghĩ xem lần sau mình sẽ làm tốt hơn thế nào"], v:['A','B','C','D']},
   {k:'blot', t:'Chọn vết mực bạn thấy cuốn hút nhất', img:true, o:[blot(11,'#93c5fd'),blot(29,'#c4b5fd'),blot(47,'#fca5a5'),blot(73,'#86efac')], v:['A','B','C','D']},
   {k:'vase', t:'Nhìn nhanh: bạn thấy gì ĐẦU TIÊN?', pic:vase(), o:['🏺 Một chiếc bình','👥 Hai khuôn mặt']},
-  {k:'f2', t:'Đôi khi bạn băn khoăn liệu mình đã quyết định đúng chưa.', o:AG},
+  {k:'f2', t:"Sau khi đã chọn xong một việc quan trọng (đăng ký môn, chọn nhóm, nhận việc mới), bạn thường:", lg:true, o:["A. Thỉnh thoảng nghĩ lại xem có nên chọn cách khác không", "B. Không nghĩ lại nữa, đã chọn thì đi tiếp", "C. Tìm thêm thông tin để chắc là mình chọn đúng", "D. Hỏi người khác xem họ sẽ chọn gì"], v:['A','B','C','D']},
   {k:'color', t:'Chọn màu bạn thấy cuốn hút nhất lúc này', o:['🔵 Xanh dương','🟢 Xanh lá','🔴 Đỏ','🟡 Vàng','🟣 Tím','⚫ Đen']},
-  {k:'f3', t:'Bạn không phải lúc nào cũng nói hết suy nghĩ thật với người khác.', o:AG},
-  {k:'assoc', t:'Hình này gợi cho bạn liên tưởng đến điều gì?', pic:blot(5,'#e5e7ff').replace('height="92"','height="150"'), o:['🦋 Con bướm','🙂 Một khuôn mặt','🐻 Hai con vật','🔥 Ngọn lửa']},
-  {k:'f4', t:'Bạn cảm thấy mình còn nhiều khả năng chưa được khai thác.', o:AG}
+  {k:'f3', t:"Trong buổi họp nhóm, bạn có một ý kiến khác mọi người nhưng chưa chắc chắn. Bạn thường:", lg:true, o:["A. Nói ngay để cả nhóm cùng cân nhắc", "B. Chờ nghe thêm rồi mới quyết định có nói không", "C. Nhắn riêng cho một người bạn tin tưởng trước", "D. Giữ trong đầu, khi nào thật cần mới nói"], v:['A','B','C','D']},
+  {k:'assoc', t:'Chọn nét vẽ giống nhất với đầu óc của bạn lúc này', img:true, o:STROKES, v:['A','B','C','D']},
+  {k:'f4', t:"Giả sử bạn có một tuần hoàn toàn rảnh, không ai yêu cầu gì. Bạn sẽ:", lg:true, o:["A. Thử một việc mình luôn muốn làm nhưng chưa có thời gian", "B. Nghỉ ngơi và nạp lại năng lượng", "C. Dọn nốt những việc dang dở", "D. Chưa biết, cần vài ngày nghĩ rồi mới quyết định"], v:['A','B','C','D']}
 ];
 const ans = {};
 /* Tên "hồ sơ" đổi theo lựa chọn, nhưng nội dung 5 thẻ thì giống hệt cho mọi người */
@@ -217,7 +225,7 @@ function askQ(i){
   let h='<div class="card"><div class="mut">Câu '+(i+1)+'/'+Q.length+'</div><div class="bar"><i style="width:'+(i/Q.length*100)+'%"></i></div>'+
         '<div class="q" style="font-size:17px">'+q.t+'</div>';
   if (q.pic) h+='<div style="margin:6px 0 10px;border-radius:12px;overflow:hidden">'+q.pic+'</div>';
-  h+='<div class="opts'+(q.o.length===3?'" style="grid-template-columns:1fr':'')+'">'+
+  h+='<div class="opts'+(q.lg?' lg':'')+(q.o.length===3||q.lg?'" style="grid-template-columns:1fr':'')+'">'+
      q.o.map((o,j)=>'<div class="opt" data-j="'+j+'">'+o+'</div>').join('')+'</div></div>';
   app().innerHTML=h;
   document.querySelectorAll('.opt').forEach(el=>el.onclick=()=>{
